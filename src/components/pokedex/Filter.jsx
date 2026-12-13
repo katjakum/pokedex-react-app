@@ -1,3 +1,34 @@
+import { formatName } from "../../utils/pokeapi";
+
+// Types that no Gen 1-4 Pokémon has.
+const HIDDEN_TYPES = ["unknown", "shadow", "stellar"];
+
+const formatGeneration = (name) =>
+  name.replace(/^generation-(\w+)$/, (_, num) => `Generation ${num.toUpperCase()}`);
+
+function Select({ id, label, value, onChange, options, format = formatName }) {
+  return (
+    <div className="flex flex-col">
+      <label htmlFor={id} className="font-semibold mb-1">
+        {label}:
+      </label>
+      <select
+        id={id}
+        className="p-2 border border-gray-300 rounded-md capitalize"
+        onChange={(e) => onChange(e.target.value)}
+        value={value}
+      >
+        <option value="">All</option>
+        {options.map((option) => (
+          <option key={option.name} value={option.name}>
+            {format(option.name)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function Filter({
   searchTerm,
   setSearchTerm,
@@ -11,72 +42,42 @@ function Filter({
   abilityFilter,
   setAbilityFilter,
 }) {
-  const handleSearchChange = (e) => {
-    setSearchTerm(e.target.value);
-  };
-
   return (
     <div className="container px-4 pb-4 mx-auto">
       <div className="mb-4">
         <input
           className="p-2 w-full border border-gray-300 rounded-md"
-          type="text"
+          type="search"
+          aria-label="Search Pokémon by name"
           placeholder="Search Pokémon by name"
           value={searchTerm}
-          onChange={handleSearchChange}
+          onChange={(e) => setSearchTerm(e.target.value)}
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 ">
-        <div className="flex flex-col">
-          <label className="font-semibold mb-1">Type:</label>
-          <select
-            className="p-2 border border-gray-300 rounded-md"
-            onChange={(e) => setTypeFilter(e.target.value)}
-            value={typeFilter}
-          >
-            <option value=""></option>
-            {types.map((type) => (
-              <option key={type.name} value={type.name}>
-                {type.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-col">
-          <label className="font-semibold mb-1">Generation:</label>
-          <select
-            className="p-2 border border-gray-300 rounded-md"
-            onChange={(e) => setGenerationFilter(e.target.value)}
-            value={generationFilter}
-          >
-            <option value=""></option>
-            {generations
-              .filter((gen, index) => index < 4)
-              .map((gen) => (
-                <option key={gen.name} value={gen.name}>
-                  {gen.name}
-                </option>
-              ))}
-          </select>
-        </div>
-
-        <div className="flex flex-col">
-          <label className="font-semibold mb-1">Ability:</label>
-          <select
-            className="p-2 border border-gray-300 rounded-md"
-            onChange={(e) => setAbilityFilter(e.target.value)}
-            value={abilityFilter}
-          >
-            <option value=""></option>
-            {abilities.map((ability) => (
-              <option key={ability.name} value={ability.name}>
-                {ability.name}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Select
+          id="type-filter"
+          label="Type"
+          value={typeFilter}
+          onChange={setTypeFilter}
+          options={types.filter((t) => !HIDDEN_TYPES.includes(t.name))}
+        />
+        <Select
+          id="generation-filter"
+          label="Generation"
+          value={generationFilter}
+          onChange={setGenerationFilter}
+          options={generations.slice(0, 4)}
+          format={formatGeneration}
+        />
+        <Select
+          id="ability-filter"
+          label="Ability"
+          value={abilityFilter}
+          onChange={setAbilityFilter}
+          options={[...abilities].sort((a, b) => a.name.localeCompare(b.name))}
+        />
       </div>
     </div>
   );
