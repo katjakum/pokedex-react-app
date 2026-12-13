@@ -19,7 +19,7 @@ function Info() {
   // Go back to the list with the same filters and page, if we came from it.
   const goBack = () => {
     if (window.history.state?.idx > 0) navigate(-1);
-    else navigate("/pokedex");
+    else navigate("/");
   };
 
   const backButton = (

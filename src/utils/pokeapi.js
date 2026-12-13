@@ -1,7 +1,7 @@
 export const API_URL = "https://pokeapi.co/api/v2";
 
-// Only Pokémon from Generation 1-4 are included.
-export const MAX_POKEMON_ID = 493;
+// All Pokémon from Generation 1-9. Ids above this are alternate forms.
+export const MAX_POKEMON_ID = 1025;
 
 export const spriteUrl = (id) =>
   `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;

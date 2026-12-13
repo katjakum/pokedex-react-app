@@ -1,6 +1,7 @@
-import { formatName } from "../../utils/pokeapi";
+import { formatName, idFromUrl } from "../../utils/pokeapi";
+import AbilitySearch from "./AbilitySearch";
 
-// Types that no Gen 1-4 Pokémon has.
+// Types that no Pokémon has.
 const HIDDEN_TYPES = ["unknown", "shadow", "stellar"];
 
 const formatGeneration = (name) =>
@@ -68,15 +69,14 @@ function Filter({
           label="Generation"
           value={generationFilter}
           onChange={setGenerationFilter}
-          options={generations.slice(0, 4)}
+          options={generations}
           format={formatGeneration}
         />
-        <Select
-          id="ability-filter"
-          label="Ability"
+        <AbilitySearch
+          // Ids above 10000 are abilities that no Pokémon uses.
+          abilities={abilities.filter((a) => idFromUrl(a.url) < 10000)}
           value={abilityFilter}
           onChange={setAbilityFilter}
-          options={[...abilities].sort((a, b) => a.name.localeCompare(b.name))}
         />
       </div>
     </div>

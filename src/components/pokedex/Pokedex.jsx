@@ -1,8 +1,6 @@
 import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { MagnifyingGlass } from "react-loader-spinner";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import useFetch from "../../hooks/useFetch";
 import { API_URL, MAX_POKEMON_ID, idFromUrl } from "../../utils/pokeapi";
 import Filter from "./Filter";
@@ -102,14 +100,13 @@ function Pokedex() {
 
   return (
     <div className="bg-[#aac1b5] min-h-screen pb-8">
-      <div className="px-6 p-4 flex items-center gap-4">
-        <Link to="/" aria-label="Back to start">
-          <FontAwesomeIcon
-            icon={faArrowLeft}
-            className="text-2xl transition-transform duration-200 transform hover:scale-110"
-          />
-        </Link>
-      </div>
+      <header className="text-center px-4 pt-8 pb-6">
+        <h1 className="text-4xl font-bold">Pokédex</h1>
+        <p className="mt-2">
+          Search all {MAX_POKEMON_ID} Pokémon and filter them by type,
+          generation or ability.
+        </p>
+      </header>
 
       <Filter
         searchTerm={searchTerm}

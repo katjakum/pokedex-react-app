@@ -2,7 +2,7 @@
 
 # Pokédex
 
-A responsive Pokédex web app built with React. Search and filter the first 493 Pokémon (Generations 1–4) and open any of them to see their Pokédex entry, abilities, size and base stats. All data comes from [PokéAPI](https://pokeapi.co/).
+A responsive Pokédex web app built with React. Search and filter all 1025 Pokémon (Generations 1–9) and open any of them to see their Pokédex entry, abilities, size and base stats. All data comes from [PokéAPI](https://pokeapi.co/).
 
 <!-- Live demo: add the link here once it is deployed, e.g. **[Live demo](https://your-app.vercel.app)** -->
 
@@ -14,13 +14,12 @@ A responsive Pokédex web app built with React. Search and filter the first 493 
 
 ## Features
 - Search Pokémon by name
-- Filter by type, generation and ability, and combine filters
+- Filter by type and generation, and find abilities with a search field with suggestions
+- Combine search and filters
 - Pagination that works together with search and filters
 - Filters and page are kept in the URL, so they stay when you go back from a Pokémon or share a link
 - Details page with Pokédex entry, abilities, height, weight and base stats
 - Responsive design for mobile and desktop
-
-**Currently this app only has Pokémon up to Generation 4.**
 
 ## Tech stack
 - **React 18** with **Vite**
@@ -51,7 +50,6 @@ Other scripts:
 ```
 src/
 ├── components/
-│   ├── introduction/   # start page
 │   ├── pokedex/        # list, cards, filters and pagination
 │   └── pokemon-info/   # details page sections
 ├── hooks/useFetch.js   # data fetching with caching
