@@ -1,159 +1,153 @@
-import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import axios from "axios";
-import List from "./List";
+import { useMemo } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { MagnifyingGlass } from "react-loader-spinner";
-import Filter from "./Filter";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
+import useFetch from "../../hooks/useFetch";
+import { API_URL, MAX_POKEMON_ID, idFromUrl } from "../../utils/pokeapi";
+import Filter from "./Filter";
+import List from "./List";
+import Pagination from "./Pagination";
+
+const PAGE_SIZE = 40;
+
+// Returns the ids found in a type, ability or generation response,
+// or null when that filter is not in use.
+function idsFrom(data, key, getUrl) {
+  if (!data) return null;
+  return new Set(data[key].map((item) => idFromUrl(getUrl(item))));
+}
 
 function Pokedex() {
-  const url = "https://pokeapi.co/api/v2/pokemon?limit=493";
+  // Filters live in the url, so they survive going to a Pokémon and back.
+  const [params, setParams] = useSearchParams();
+  const searchTerm = params.get("q") ?? "";
+  const typeFilter = params.get("type") ?? "";
+  const generationFilter = params.get("gen") ?? "";
+  const abilityFilter = params.get("ability") ?? "";
+  const page = Math.max(1, Number(params.get("page")) || 1);
 
-  const [pokemon, setPokemon] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
-
-  const [types, setTypes] = useState([]);
-  const [abilities, setAbilities] = useState([]);
-  const [generations, setGenerations] = useState([]);
-  const [generationSpecies, setGenerationSpecies] = useState([]);
-
-  const [typeFilter, setTypeFilter] = useState("");
-  const [generationFilter, setGenerationFilter] = useState("");
-  const [abilityFilter, setAbilityFilter] = useState("");
-
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const res = await axios.get(url);
-      const pokemonList = res.data.results;
-
-      const data = await Promise.all(
-        pokemonList.map(async (p) => {
-          const response = await axios.get(p.url);
-          return response.data;
-        })
-      );
-
-      setPokemon(data);
-      setLoading(false);
-    } catch (error) {
-      setLoading(false);
-    }
-  };
-
-  const fetchFilterData = async () => {
-    try {
-      const typeRes = await axios.get("https://pokeapi.co/api/v2/type");
-      setTypes(typeRes.data.results);
-
-      const abilityRes = await axios.get(
-        "https://pokeapi.co/api/v2/ability?limit=500"
-      );
-      setAbilities(abilityRes.data.results);
-
-      const generationRes = await axios.get(
-        "https://pokeapi.co/api/v2/generation"
-      );
-      setGenerations(generationRes.data.results);
-    } catch (error) {
-      console.error("Error fetching filter options:", error);
-    }
-  };
-
-  const fetchGenerationSpecies = async (generationUrl) => {
-    try {
-      const res = await axios.get(generationUrl);
-      const speciesList = res.data.pokemon_species.map(
-        (species) => species.name
-      );
-      setGenerationSpecies(speciesList);
-    } catch (error) {
-      console.error("Error fetching generation species:", error);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-    fetchFilterData();
-  }, []);
-
-  useEffect(() => {
-    if (generationFilter) {
-      const generationUrl = `https://pokeapi.co/api/v2/generation/${generationFilter}`;
-      fetchGenerationSpecies(generationUrl);
-    } else {
-      setGenerationSpecies([]);
-    }
-  }, [generationFilter]);
-
-  if (loading) {
-    return (
-      <div className="bg-[#90a399] flex flex-col items-center justify-center text-center h-screen">
-        <MagnifyingGlass
-          color="#706362"
-          glassColor="#d3e0ed"
-          loading={loading}
-        />
-        <p>Searching for pokemons...</p>
-      </div>
+  const updateParam = (key, value) => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        if (key !== "page") next.delete("page"); // new filter starts from page 1
+        return next;
+      },
+      { replace: key === "q" }
     );
-  }
+  };
 
-  let filteredPokemon = pokemon.filter((p) =>
-    p.name.toLowerCase().includes(searchTerm.toLowerCase())
+  // One request for the names and ids of all Pokémon. Details are only
+  // loaded for the cards on the current page.
+  const list = useFetch(`${API_URL}/pokemon?limit=${MAX_POKEMON_ID}`);
+  const types = useFetch(`${API_URL}/type`);
+  const generations = useFetch(`${API_URL}/generation`);
+  const abilities = useFetch(`${API_URL}/ability?limit=500`);
+
+  const typeData = useFetch(typeFilter && `${API_URL}/type/${typeFilter}`);
+  const generationData = useFetch(
+    generationFilter && `${API_URL}/generation/${generationFilter}`
+  );
+  const abilityData = useFetch(
+    abilityFilter && `${API_URL}/ability/${abilityFilter}`
   );
 
-  if (typeFilter) {
-    filteredPokemon = filteredPokemon.filter((p) =>
-      p.types.some((type) => type.type.name === typeFilter)
-    );
-  }
+  const allPokemon = useMemo(
+    () =>
+      (list.data?.results ?? []).map((p) => ({
+        name: p.name,
+        id: idFromUrl(p.url),
+      })),
+    [list.data]
+  );
 
-  if (generationSpecies.length > 0) {
-    filteredPokemon = filteredPokemon.filter((p) =>
-      generationSpecies.includes(p.species.name)
-    );
-  }
+  // Filter the whole list first and only then split it into pages,
+  // so search and filters always find Pokémon from every page.
+  const filteredPokemon = useMemo(() => {
+    const filterSets = [
+      idsFrom(typeData.data, "pokemon", (p) => p.pokemon.url),
+      idsFrom(abilityData.data, "pokemon", (p) => p.pokemon.url),
+      idsFrom(generationData.data, "pokemon_species", (s) => s.url),
+    ].filter(Boolean);
+    const term = searchTerm.trim().toLowerCase();
 
-  if (abilityFilter) {
-    filteredPokemon = filteredPokemon.filter((p) =>
-      p.abilities.some((ability) => ability.ability.name === abilityFilter)
+    return allPokemon.filter(
+      (p) =>
+        p.name.includes(term) &&
+        filterSets.every((ids) => ids.has(p.id))
+    );
+  }, [allPokemon, searchTerm, typeData.data, abilityData.data, generationData.data]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredPokemon.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagePokemon = filteredPokemon.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
+
+  const filtersLoading =
+    typeData.loading || generationData.loading || abilityData.loading;
+
+  if (list.loading) {
+    return (
+      <div className="bg-[#90a399] flex flex-col items-center justify-center text-center h-screen">
+        <MagnifyingGlass color="#706362" glassColor="#d3e0ed" />
+        <p>Searching for Pokémon...</p>
+      </div>
     );
   }
 
   return (
-    <>
-      <div className="bg-[#aac1b5] min-h-screen">
-        <div className="px-6 p-4 flex items-center gap-4">
-          <Link to="/">
-            <FontAwesomeIcon
-              icon={faArrowLeft}
-              className="text-2xl transition-transform duration-200 transform hover:scale-110"
-            />
-          </Link>
-        </div>
-
-        <div>
-          <Filter
-            searchTerm={searchTerm}
-            setSearchTerm={setSearchTerm}
-            types={types}
-            generations={generations}
-            abilities={abilities}
-            setTypeFilter={setTypeFilter}
-            setGenerationFilter={setGenerationFilter}
-            setAbilityFilter={setAbilityFilter}
-            typeFilter={typeFilter}
-            generationFilter={generationFilter}
-            abilityFilter={abilityFilter}
+    <div className="bg-[#aac1b5] min-h-screen pb-8">
+      <div className="px-6 p-4 flex items-center gap-4">
+        <Link to="/" aria-label="Back to start">
+          <FontAwesomeIcon
+            icon={faArrowLeft}
+            className="text-2xl transition-transform duration-200 transform hover:scale-110"
           />
-        </div>
-
-        <List pokemon={filteredPokemon} />
+        </Link>
       </div>
-    </>
+
+      <Filter
+        searchTerm={searchTerm}
+        setSearchTerm={(value) => updateParam("q", value)}
+        types={types.data?.results ?? []}
+        generations={generations.data?.results ?? []}
+        abilities={abilities.data?.results ?? []}
+        typeFilter={typeFilter}
+        setTypeFilter={(value) => updateParam("type", value)}
+        generationFilter={generationFilter}
+        setGenerationFilter={(value) => updateParam("gen", value)}
+        abilityFilter={abilityFilter}
+        setAbilityFilter={(value) => updateParam("ability", value)}
+      />
+
+      {list.error ? (
+        <p className="text-xl text-center">
+          Could not load Pokémon right now. Please try again later.
+        </p>
+      ) : filtersLoading ? (
+        <p className="text-xl text-center">Loading...</p>
+      ) : (
+        <>
+          <p className="text-center mb-2">
+            {filteredPokemon.length} Pokémon found
+          </p>
+          <List pokemon={pagePokemon} />
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            onChange={(p) => {
+              updateParam("page", p > 1 ? String(p) : "");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        </>
+      )}
+    </div>
   );
 }
 
